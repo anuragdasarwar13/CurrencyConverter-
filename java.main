@@ -1,0 +1,116 @@
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.Scanner;
+
+public class CurrencyConverter {
+
+    // Using the free open endpoint from ExchangeRate-API (Base: INR)
+    private static final String API_URL = "https://open.er-api.com/v6/latest/INR";
+
+    public static void main(String[] args) {
+        Scanner scanner = new Scanner(System.in);
+
+        System.out.println("=== REAL-TIME INR CURRENCY CONVERTER ===");
+        
+        // 1. Input the Amount in INR
+        System.out.print("Enter amount in Indian Rupee (INR): ₹");
+        double amountINR = scanner.nextDouble();
+        scanner.nextLine(); // Clear input buffer
+
+        // 2. Display Target Currency Options
+        System.out.println("\nSelect Target Currency:");
+        System.out.println("1. USD - US Dollar");
+        System.out.println("2. EUR - Euro");
+        System.out.println("3. GBP - British Pound");
+        System.out.println("4. AED - UAE Dirham");
+        System.out.print("Enter choice (1-4): ");
+        int choice = scanner.nextInt();
+
+        String targetCurrency = "";
+        
+        // Assigning currency code based on numeric menu choice
+        switch (choice) {
+            case 1 -> targetCurrency = "USD";
+            case 2 -> targetCurrency = "EUR";
+            case 3 -> targetCurrency = "GBP";
+            case 4 -> targetCurrency = "AED";
+            default -> {
+                System.out.println("Invalid choice. Exiting system.");
+                scanner.close();
+                return;
+            }
+        }
+
+        System.out.println("\nFetching live market exchange rates...");
+
+        try {
+            // 3. Make HTTP request to the Live API
+            HttpClient client = HttpClient.newHttpClient();
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(API_URL))
+                    .GET()
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            String jsonResponse = response.body();
+
+            // 4. Extract the rate from the raw JSON string text locally
+            double rate = extractRateFromJSON(jsonResponse, targetCurrency);
+
+            if (rate == -1.0) {
+                System.out.println(" Could not parse the exchange rate for " + targetCurrency);
+                return;
+            }
+
+            // 5. Calculate the real-time converted currency total
+            double convertedAmount = amountINR * rate;
+
+            // 6. Switch Case block to handle custom currency printing styles
+            System.out.println("\n========================================");
+            switch (targetCurrency) {
+                case "USD":
+                    System.out.printf(" ₹%.2f INR = $%.2f USD\n", amountINR, convertedAmount);
+                    System.out.println("Context: United States Dollar");
+                    break;
+                case "EUR":
+                    System.out.printf(" ₹%.2f INR = €%.2f EUR\n", amountINR, convertedAmount);
+                    System.out.println("Context: Eurozone Single Currency");
+                    break;
+                case "GBP":
+                    System.out.printf(" ₹%.2f INR = £%.2f GBP\n", amountINR, convertedAmount);
+                    System.out.println("Context: Great British Pound Sterling");
+                    break;
+                case "AED":
+                    System.out.printf(" ₹%.2f INR = %.2f AED\n", amountINR, convertedAmount);
+                    System.out.println("Context: United Arab Emirates Dirham");
+                    break;
+            }
+            System.out.println("========================================");
+
+        } catch (Exception e) {
+            System.out.println(" Network error: Unable to fetch live API data. " + e.getMessage());
+        }
+
+        scanner.close();
+    }
+
+    /**
+     * Helper method to extract currency rate from JSON raw string without external library jars
+     */
+    private static double extractRateFromJSON(String json, String currencyCode) {
+        String searchKey = "\"" + currencyCode + "\":";
+        int index = json.indexOf(searchKey);
+        if (index == -1) return -1.0;
+
+        int start = index + searchKey.length();
+        int end = json.indexOf(",", start);
+        if (end == -1) {
+            end = json.indexOf("}", start); // If it's the last element
+        }
+
+        String rateString = json.substring(start, end).trim();
+        return Double.parseDouble(rateString);
+    }
+}
